@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">Tohid AI</string>
+    <string name="companion_tagline">Your Voice, My World</string>
+    <string name="sign_in_title">Meet Your AI Companion</string>
+    <string name="sign_in_subtitle">Sign in with Google to sync your personas, voice settings, chat history, reminders, mess bazar, and loans.</string>
+    <string name="sign_in_google_button">Sign in with Google</string>
+    <string name="cd_open_drawer">Open navigation menu</string>
+    <string name="cd_choose_character">Choose AI character</string>
+    <string name="cd_open_profile">Open user profile</string>
+    <string name="cd_camera_vision">Open camera vision</string>
+    <string name="cd_voice_mic">Toggle voice listening</string>
+    <string name="cd_open_chat">Open text chat</string>
+    <string name="cd_companion_avatar">Active AI companion avatar</string>
+    <string name="cd_studio_backdrop">Cyberpunk AI studio backdrop</string>
+</resources>

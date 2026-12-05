@@ -1,0 +1,238 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidNumberRange(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    function isValidCharacterId(id) {
+      return id is string && id in ['tohid', 'arpita', 'violet'];
+    }
+
+    function isValidModelId(model) {
+      return model is string && model in ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'];
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.companionName is string && data.companionName.size() >= 1 && data.companionName.size() <= 40 &&
+             isValidCharacterId(data.selectedCharacterId) &&
+             isValidModelId(data.preferredModel) &&
+             isValidNumberRange(data.voicePitch, 0.5, 2.0) &&
+             isValidNumberRange(data.voiceSpeed, 0.5, 2.0) &&
+             data.voiceEnabled is bool &&
+             data.edgeGlowEnabled is bool &&
+             data.cameraPillEnabled is bool;
+    }
+
+    function isValidChatMessage(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.role is string && data.role in ['user', 'model'] &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 12000 &&
+             isValidCharacterId(data.characterId) &&
+             data.hasImage is bool &&
+             data.modelUsed is string && data.modelUsed.size() >= 1 && data.modelUsed.size() <= 60;
+    }
+
+    function isValidReminderItem(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.notes is string && data.notes.size() <= 500 &&
+             data.dueLabel is string && data.dueLabel.size() >= 1 && data.dueLabel.size() <= 60 &&
+             data.completed is bool &&
+             data.priority is string && data.priority in ['LOW', 'MEDIUM', 'HIGH'];
+    }
+
+    function isValidBazarItem(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.itemName is string && data.itemName.size() >= 1 && data.itemName.size() <= 100 &&
+             data.quantityLabel is string && data.quantityLabel.size() >= 1 && data.quantityLabel.size() <= 40 &&
+             isValidNumberRange(data.cost, 0.0, 1000000.0) &&
+             data.buyerName is string && data.buyerName.size() >= 1 && data.buyerName.size() <= 60 &&
+             data.category is string && data.category in ['GROCERIES', 'PROTEIN', 'DAIRY', 'UTILITIES', 'OTHER'];
+    }
+
+    function isValidLoanEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.personName is string && data.personName.size() >= 1 && data.personName.size() <= 80 &&
+             (data.amount is int || data.amount is float) && data.amount > 0.0 && data.amount <= 10000000.0 &&
+             data.direction is string && data.direction in ['LENT', 'BORROWED'] &&
+             data.note is string && data.note.size() <= 300 &&
+             data.settled is bool;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'companionName', 'selectedCharacterId',
+                         'preferredModel', 'voicePitch', 'voiceSpeed', 'voiceEnabled',
+                         'edgeGlowEnabled', 'cameraPillEnabled', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'companionName', 'selectedCharacterId',
+                         'preferredModel', 'voicePitch', 'voiceSpeed', 'voiceEnabled',
+                         'edgeGlowEnabled', 'cameraPillEnabled', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'companionName', 'selectedCharacterId',
+                         'preferredModel', 'voicePitch', 'voiceSpeed', 'voiceEnabled',
+                         'edgeGlowEnabled', 'cameraPillEnabled', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /messages/{messageId} {
+        allow get: if isOwner(userId) && isValidId(messageId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(messageId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'role', 'text', 'characterId', 'hasImage', 'modelUsed', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'role', 'text', 'characterId', 'hasImage', 'modelUsed', 'createdAt'
+                         ]) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         isValidChatMessage(incoming());
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(messageId);
+      }
+
+      match /reminders/{reminderId} {
+        allow get: if isOwner(userId) && isValidId(reminderId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(reminderId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'notes', 'dueLabel', 'completed', 'priority', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'notes', 'dueLabel', 'completed', 'priority', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidReminderItem(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(reminderId) &&
+                         isValidReminderItem(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['title', 'notes', 'dueLabel', 'priority', 'completed', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(reminderId);
+      }
+
+      match /bazar_items/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'itemName', 'quantityLabel', 'cost', 'buyerName', 'category', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'itemName', 'quantityLabel', 'cost', 'buyerName', 'category', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidBazarItem(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         isValidBazarItem(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'itemName', 'quantityLabel', 'cost', 'buyerName', 'category', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(itemId);
+      }
+
+      match /loans/{loanId} {
+        allow get: if isOwner(userId) && isValidId(loanId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(loanId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'personName', 'amount', 'direction', 'note', 'settled', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'personName', 'amount', 'direction', 'note', 'settled', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidLoanEntry(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(loanId) &&
+                         isValidLoanEntry(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['settled', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['personName', 'amount', 'direction', 'note', 'settled', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(loanId);
+      }
+    }
+  }
+}

@@ -1,0 +1,138 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user's AI companion settings, active persona, and visual preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "User's preferred display name." },
+        "companionName": { "type": "string", "description": "Custom title for the AI companion." },
+        "selectedCharacterId": {
+          "type": "string",
+          "enum": ["tohid", "arpita", "violet"],
+          "description": "Active character persona ID."
+        },
+        "preferredModel": {
+          "type": "string",
+          "enum": ["gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-3.8-flash"],
+          "description": "Primary Gemini model identifier."
+        },
+        "voicePitch": { "type": "number", "description": "Text-to-speech pitch multiplier (0.5 to 2.0)." },
+        "voiceSpeed": { "type": "number", "description": "Text-to-speech speech rate multiplier (0.5 to 2.0)." },
+        "voiceEnabled": { "type": "boolean", "description": "Whether spoken TTS replies are enabled." },
+        "edgeGlowEnabled": { "type": "boolean", "description": "Whether reactive neon edge glow is enabled." },
+        "cameraPillEnabled": { "type": "boolean", "description": "Whether the top companion status pill is visible." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update." }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "companionName",
+        "selectedCharacterId",
+        "preferredModel",
+        "voicePitch",
+        "voiceSpeed",
+        "voiceEnabled",
+        "edgeGlowEnabled",
+        "cameraPillEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Saved conversation turn between the user and the AI companion.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "role": { "type": "string", "enum": ["user", "model"], "description": "Message author role." },
+        "text": { "type": "string", "description": "Message body text." },
+        "characterId": {
+          "type": "string",
+          "enum": ["tohid", "arpita", "violet"],
+          "description": "Character active when this message was sent."
+        },
+        "hasImage": { "type": "boolean", "description": "Whether a camera or gallery image was attached." },
+        "modelUsed": { "type": "string", "description": "Model name or source label." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." }
+      },
+      "required": ["userId", "role", "text", "characterId", "hasImage", "modelUsed", "createdAt"]
+    },
+    "ReminderItem": {
+      "title": "ReminderItem",
+      "description": "Personal reminder tracked by the user and AI companion.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "title": { "type": "string", "description": "Short reminder title." },
+        "notes": { "type": "string", "description": "Optional reminder details." },
+        "dueLabel": { "type": "string", "description": "Human-readable schedule label." },
+        "completed": { "type": "boolean", "description": "Completion flag." },
+        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"], "description": "Reminder priority level." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update." }
+      },
+      "required": ["userId", "title", "notes", "dueLabel", "completed", "priority", "createdAt", "updatedAt"]
+    },
+    "BazarItem": {
+      "title": "BazarItem",
+      "description": "Mess Bazar grocery and shared meal expense item.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "itemName": { "type": "string", "description": "Purchased grocery or mess item name." },
+        "quantityLabel": { "type": "string", "description": "Quantity description such as 2 kg." },
+        "cost": { "type": "number", "description": "Item cost amount." },
+        "buyerName": { "type": "string", "description": "Member who paid for the item." },
+        "category": {
+          "type": "string",
+          "enum": ["GROCERIES", "PROTEIN", "DAIRY", "UTILITIES", "OTHER"],
+          "description": "Expense category."
+        },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update." }
+      },
+      "required": ["userId", "itemName", "quantityLabel", "cost", "buyerName", "category", "createdAt", "updatedAt"]
+    },
+    "LoanEntry": {
+      "title": "LoanEntry",
+      "description": "Personal loan or IOU ledger entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "personName": { "type": "string", "description": "Counterparty person name." },
+        "amount": { "type": "number", "description": "Loan amount." },
+        "direction": { "type": "string", "enum": ["LENT", "BORROWED"], "description": "Whether money was lent or borrowed." },
+        "note": { "type": "string", "description": "Optional loan memo." },
+        "settled": { "type": "boolean", "description": "Whether the loan has been settled." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update." }
+      },
+      "required": ["userId", "personName", "amount", "direction", "note", "settled", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile and companion preferences document."
+    },
+    "/users/{userId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "User-scoped conversation history messages."
+    },
+    "/users/{userId}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/ReminderItem" },
+      "description": "User-scoped reminders."
+    },
+    "/users/{userId}/bazar_items/{itemId}": {
+      "schema": { "$ref": "#/entities/BazarItem" },
+      "description": "User-scoped Mess Bazar grocery and meal expenses."
+    },
+    "/users/{userId}/loans/{loanId}": {
+      "schema": { "$ref": "#/entities/LoanEntry" },
+      "description": "User-scoped personal loan tracker entries."
+    }
+  }
+}

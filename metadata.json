@@ -1,0 +1,6 @@
+{
+  "name": "Tohid AI",
+  "description": "Interactive AI voice, vision, and chat companion with customizable personas, reminders, mess bazar, and loan tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
