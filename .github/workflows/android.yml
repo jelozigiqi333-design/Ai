@@ -27,15 +27,17 @@ jobs:
         with:
           gradle-version: "9.3.1"
 
-      - name: Accept Android SDK licenses
+      - name: Prepare Android SDK licenses and platform
         run: |
           SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           if [ -n "$SDK_DIR" ]; then
             mkdir -p "$SDK_DIR/licenses"
-            printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee\nd56f5187479451eabf01fb78af6dfcb131a6481e\n8933bad161af4178b1185d1a37fbf41ea5269c55" > "$SDK_DIR/licenses/android-sdk-license"
+            printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee\nd56f5187479451eabf01fb78af6dfcb131a6481e\n8933bad161af4178b1185d1a37fbf41ea5269c55\n79120722343a6f314e0719f863036c702b0e6b2a" > "$SDK_DIR/licenses/android-sdk-license"
             printf "\n84831b9409646a918e30573bab4c9c91346d8abd" > "$SDK_DIR/licenses/android-sdk-preview-license"
-            if [ -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
-              yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+            SDKMANAGER="$(command -v sdkmanager || find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
+            if [ -n "$SDKMANAGER" ] && [ -x "$SDKMANAGER" ]; then
+              yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses > /dev/null 2>&1 || true
+              yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --install "platforms;android-36.1" "build-tools;36.0.0" > /dev/null 2>&1 || true
             fi
           fi
 
@@ -56,14 +58,16 @@ jobs:
           set +e
           set -o pipefail
           GRADLE_ARGS=(
-            assembleDebug
+            :app:assembleDebug
             --no-daemon
+            --no-configuration-cache
             --console=plain
             --stacktrace
-            "-Dorg.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
+            "-Dorg.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8"
             "-Dorg.gradle.workers.max=2"
           )
           if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
+            sed -i 's/\r$//' gradlew
             chmod +x gradlew
             ./gradlew "${GRADLE_ARGS[@]}" 2>&1 | tee /tmp/gradle-build.log
             STATUS=$?
@@ -75,7 +79,9 @@ jobs:
             {
               echo "### Gradle Build Failure"
               echo '```text'
-              tail -n 60 /tmp/gradle-build.log
+              grep -E "^(FAILURE:|e: |> Task |Execution failed|Caused by:|ERROR:)" /tmp/gradle-build.log | head -n 40 || true
+              echo "--- LOG TAIL ---"
+              tail -n 80 /tmp/gradle-build.log
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
             exit "$STATUS"
